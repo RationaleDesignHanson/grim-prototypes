@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Grim · Daily Energy Prototype</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400;1,500&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg:#0D0B0E;--bg-s:#141116;--bg-c:#1A1720;--bg-sub:#221F2A;
+      --gold:#C9963A;--gold-l:#E4B96A;--gold-d:#7A5A1E;--gold-m:#3D2D0E;
+      --tx:#EDE8E0;--tx-s:#A89F94;--tx-m:#5C5650;
+      --br:rgba(201,150,58,0.15);--br-s:rgba(201,150,58,0.30);
+      --serif:'Cormorant Garamond',Georgia,serif;--sans:'Inter',system-ui,sans-serif;
+    }
+    *{box-sizing:border-box;margin:0;padding:0;}
+    html,body{height:100%;background:#0D0B0E;}
+    body{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:16px;min-height:100vh;}
+
+    .shell{width:100%;max-width:390px;background:var(--bg);border-radius:20px;overflow:hidden;border:1px solid var(--br);font-family:var(--sans);}
+    .vtabs{display:flex;background:var(--bg-s);border-bottom:1px solid var(--br);}
+    .vtab{flex:1;padding:10px 2px;text-align:center;font-size:9px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:var(--tx-m);cursor:pointer;border:none;background:none;border-bottom:2px solid transparent;transition:color .18s,border-color .18s;font-family:var(--sans);}
+    .vtab.active{color:var(--gold);border-bottom-color:var(--gold);}
+    .wrap{height:700px;position:relative;overflow:hidden;}
+    .screen{display:none;flex-direction:column;height:100%;}
+    .screen.active{display:flex;}
+    .sbar{display:flex;justify-content:space-between;padding:12px 20px 6px;font-size:11px;color:var(--tx-m);flex-shrink:0;}
+
+    /* shared curtain */
+    .pull{position:absolute;top:0;left:0;right:0;z-index:35;display:flex;flex-direction:column;align-items:center;padding-top:7px;gap:3px;cursor:pointer;}
+    .pull-h{width:32px;height:2px;border-radius:1px;background:rgba(201,150,58,.2);transition:background .3s,width .3s,box-shadow .3s;}
+    .pull.glow .pull-h{background:rgba(201,150,58,.6);width:44px;box-shadow:0 0 10px 3px rgba(201,150,58,.18);}
+    .pull:hover .pull-h{background:rgba(201,150,58,.4);width:38px;}
+    .pull-lbl{font-size:8px;letter-spacing:.14em;text-transform:uppercase;color:rgba(201,150,58,0);transition:color .3s;font-family:var(--sans);}
+    .pull.glow .pull-lbl,.pull:hover .pull-lbl{color:rgba(201,150,58,.35);}
+    .bdrop{position:absolute;inset:0;z-index:38;background:rgba(13,11,14,.75);opacity:0;pointer-events:none;transition:opacity .3s;backdrop-filter:blur(2px);}
+    .bdrop.open{opacity:1;pointer-events:auto;}
+    .curtain{position:absolute;top:0;left:0;right:0;z-index:40;background:var(--bg-s);border-bottom:1px solid var(--br-s);transform:translateY(-100%);transition:transform .35s cubic-bezier(.4,0,.2,1);padding:20px 24px 24px;}
+    .curtain.open{transform:translateY(0);}
+    .c-hdl{width:36px;height:3px;border-radius:2px;background:var(--gold-d);margin:0 auto 18px;opacity:.5;}
+    .c-ttl{font-family:var(--serif);font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--gold-d);margin-bottom:14px;text-align:center;}
+    .c-nav{display:flex;flex-direction:column;gap:2px;}
+    .c-row{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-radius:6px;cursor:pointer;transition:background .15s;}
+    .c-row:hover{background:var(--bg-sub);}
+    .c-left{display:flex;align-items:center;gap:14px;}
+    .c-glyph{font-family:var(--serif);font-size:22px;color:var(--gold-d);width:24px;text-align:center;}
+    .c-name{font-family:var(--serif);font-size:18px;font-weight:300;color:var(--tx);}
+    .c-sub{font-family:var(--sans);font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--tx-m);margin-top:2px;}
+    .c-arr{color:var(--gold-d);font-size:14px;}
+    .c-div{height:1px;background:var(--br);margin:3px 0;}
+    .c-cls{margin-top:14px;text-align:center;font-family:var(--sans);font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--tx-m);cursor:pointer;padding:8px;}
+
+    /* A nav */
+    .bnav{display:flex;background:var(--bg-s);border-top:1px solid var(--br);flex-shrink:0;}
+    .bnav-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px 4px 14px;cursor:pointer;border-right:1px solid var(--br);position:relative;gap:2px;}
+    .bnav-item:last-child{border-right:none;}
+    .bnav-item.active::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:var(--gold);}
+    .bnav-sec{font-family:var(--sans);font-size:8px;letter-spacing:.14em;text-transform:uppercase;color:var(--tx-m);}
+    .bnav-ttl{font-family:var(--serif);font-size:13px;font-style:italic;color:var(--tx-m);}
+    .bnav-item.active .bnav-sec{color:var(--gold-d);}
+    .bnav-item.active .bnav-ttl{color:var(--gold-l);}
+
+    /* A */
+    .a-scroll{flex:1;overflow-y:auto;scrollbar-width:none;}
+    .a-scroll::-webkit-scrollbar{display:none;}
+    .a-hdr{padding:18px 24px 14px;border-bottom:1px solid var(--br);}
+    .a-kicker{font-family:var(--sans);font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:var(--gold-d);margin-bottom:4px;}
+    .a-hl{font-family:var(--serif);font-size:28px;font-weight:300;color:var(--tx);line-height:1.1;}
+    .a-sub{font-family:var(--serif);font-size:14px;font-style:italic;color:var(--gold);font-weight:300;margin-top:3px;}
+    .a-rule{height:1px;margin:0 24px;background:linear-gradient(90deg,var(--gold),transparent);opacity:.3;}
+    .a-grid{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--br);margin:16px 24px;border-radius:6px;overflow:hidden;}
+    .a-cell{background:var(--bg-s);padding:13px 14px;}
+    .a-cl{font-family:var(--sans);font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--tx-m);margin-bottom:3px;}
+    .a-cv{font-family:var(--serif);font-size:17px;color:var(--tx);}
+    .a-cv em{color:var(--gold);font-style:italic;}
+    .a-cv small{display:block;font-family:var(--sans);font-size:9px;color:var(--tx-m);margin-top:1px;}
+    .boo-interp{margin:0 24px 16px;padding:13px 15px;background:var(--bg-sub);border-radius:6px;border-left:2px solid var(--gold-d);}
+    .boo-interp p{font-family:var(--serif);font-size:15px;font-weight:300;line-height:1.65;color:var(--tx-s);font-style:italic;}
+    .boo-byline{display:flex;align-items:center;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid var(--br);}
+    .boo-avatar{width:18px;height:18px;border-radius:50%;background:var(--gold-m);border:1px solid var(--gold-d);display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-size:10px;color:var(--gold-d);flex-shrink:0;}
+    .boo-name{font-family:var(--sans);font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--gold-d);}
+    .boo-role{font-family:var(--sans);font-size:9px;color:var(--tx-m);margin-left:2px;}
+    .a-acts{display:flex;gap:10px;margin:0 24px 13px;}
+    .a-btn{flex:1;padding:11px 8px;border-radius:6px;font-family:var(--sans);font-size:10px;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;border:1px solid var(--br-s);background:transparent;color:var(--gold);text-align:center;}
+    .a-btn.p{background:var(--gold-m);border-color:var(--gold-d);}
+    .a-qrow{margin:0 24px 8px;padding:12px 15px;background:var(--bg-s);border-radius:6px;border:1px solid var(--br);display:flex;align-items:center;justify-content:space-between;}
+    .a-ql{font-family:var(--sans);font-size:9px;color:var(--tx-m);letter-spacing:.08em;text-transform:uppercase;margin-bottom:2px;}
+    .a-qv{font-family:var(--serif);font-size:15px;color:var(--tx-s);font-style:italic;}
+
+    /* B */
+    .b-body{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:20px 32px 20px;position:relative;}
+    .b-date{font-family:var(--sans);font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:var(--tx-m);}
+    .b-diagram{width:196px;height:196px;flex-shrink:0;}
+    .b-ew{font-family:var(--sans);font-size:9px;letter-spacing:.2em;text-transform:uppercase;color:var(--gold-d);text-align:center;margin-bottom:8px;}
+    .b-stmt{font-family:var(--serif);font-size:19px;font-weight:300;font-style:italic;color:var(--tx);text-align:center;line-height:1.5;max-width:260px;margin:0 auto;}
+    .b-byline{font-family:var(--sans);font-size:8px;letter-spacing:.1em;text-transform:uppercase;color:rgba(201,150,58,.3);text-align:center;margin-top:6px;}
+    .b-div{display:flex;align-items:center;gap:10px;width:100%;}
+    .b-dl{flex:1;height:1px;background:var(--br);}
+    .b-dg{color:var(--gold-d);font-family:var(--serif);font-size:12px;}
+    .b-meta{display:flex;justify-content:space-between;width:100%;}
+    .b-mi{text-align:center;}
+    .b-ml{font-family:var(--sans);font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--tx-m);margin-bottom:2px;}
+    .b-mv{font-family:var(--serif);font-size:15px;color:var(--tx-s);}
+    .b-cap{width:50px;height:50px;border-radius:50%;background:var(--bg-sub);border:1px solid var(--br-s);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:18px;color:var(--gold);}
+    .b-dot{position:absolute;top:14px;right:14px;z-index:20;width:32px;height:32px;display:flex;align-items:center;justify-content:center;cursor:pointer;border-radius:50%;}
+    .b-dot span{font-size:18px;color:rgba(201,150,58,.4);letter-spacing:.5px;line-height:1;margin-top:-4px;}
+    .b-menu{position:absolute;top:48px;right:12px;z-index:30;background:var(--bg-c);border:1px solid var(--br-s);border-radius:8px;overflow:hidden;min-width:158px;opacity:0;pointer-events:none;transform:translateY(-6px);transition:opacity .2s,transform .2s;}
+    .b-menu.open{opacity:1;pointer-events:auto;transform:translateY(0);}
+    .b-mi-row{padding:11px 15px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--br);cursor:pointer;}
+    .b-mi-row:last-child{border-bottom:none;}
+    .b-mg{font-family:var(--serif);font-size:15px;color:var(--gold-d);}
+    .b-ml2{font-family:var(--sans);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--tx-s);}
+
+    /* C */
+    .c-atmos{flex-shrink:0;height:236px;position:relative;background:#0D0B0E;overflow:hidden;}
+    .c-atmos svg{display:block;width:100%;height:100%;}
+    .c-fade{position:absolute;bottom:0;left:0;right:0;height:50px;background:linear-gradient(transparent,#0D0B0E);pointer-events:none;z-index:3;}
+    .c-mmeta{position:absolute;z-index:4;bottom:56px;left:20px;pointer-events:none;}
+    .c-mpn{font-family:var(--sans);font-size:8px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold-d);}
+    .c-msn{font-family:var(--serif);font-size:13px;font-style:italic;color:rgba(228,185,106,.6);margin-top:1px;}
+    .c-asp{position:absolute;z-index:4;bottom:56px;right:20px;text-align:right;pointer-events:none;}
+    .c-aspg{font-family:var(--serif);font-size:13px;font-style:italic;color:rgba(228,185,106,.5);}
+    .c-aspt{font-family:var(--sans);font-size:8px;letter-spacing:.12em;text-transform:uppercase;color:rgba(201,150,58,.3);margin-top:1px;}
+    .c-ingress{display:flex;align-items:center;justify-content:center;gap:5px;padding:7px 20px;background:var(--bg-c);border-bottom:1px solid var(--br);flex-shrink:0;}
+    .c-it{font-family:var(--sans);font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--tx-m);}
+    .c-iv{font-family:var(--serif);font-size:13px;font-style:italic;color:var(--tx-s);}
+    .c-sep{color:var(--tx-m);font-size:10px;opacity:.35;}
+    .c-ebanner{background:var(--bg-c);border-bottom:1px solid var(--br);padding:9px 24px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;}
+    .c-el{font-family:var(--sans);font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--tx-m);margin-bottom:2px;}
+    .c-ev{font-family:var(--serif);font-size:16px;font-style:italic;color:var(--gold-l);font-weight:300;}
+    .c-pg{font-family:var(--serif);font-size:22px;color:var(--gold-d);}
+    .c-scroll{flex:1;overflow-y:auto;scrollbar-width:none;}
+    .c-scroll::-webkit-scrollbar{display:none;}
+    .c-ch{display:flex;align-items:center;justify-content:space-between;padding:11px 24px 5px;}
+    .c-cl{font-family:var(--sans);font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--tx-m);}
+    .c-mb{font-family:var(--sans);font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--gold-d);cursor:pointer;padding:4px 0;display:flex;align-items:center;gap:4px;border:none;background:none;}
+    .c-mc{display:inline-block;width:8px;height:8px;border-right:1px solid currentColor;border-bottom:1px solid currentColor;transform:rotate(45deg);transition:transform .25s;margin-bottom:2px;}
+    .c-mb.exp .c-mc{transform:rotate(-135deg);margin-bottom:-2px;}
+    .c-pw{position:relative;}
+    .c-pw::after{content:'';position:absolute;top:0;right:0;bottom:0;width:48px;background:linear-gradient(to right,transparent,#0D0B0E);pointer-events:none;z-index:1;}
+    .c-ps{display:flex;gap:10px;padding:0 52px 12px 24px;overflow-x:auto;scrollbar-width:none;}
+    .c-ps::-webkit-scrollbar{display:none;}
+    .c-pill{flex:0 0 118px;background:var(--bg-c);border:1px solid var(--br);border-radius:10px;padding:10px 14px;display:flex;align-items:center;gap:10px;}
+    .c-pd{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+    .c-pll{font-family:var(--sans);font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--tx-m);margin-bottom:2px;}
+    .c-plv{font-family:var(--serif);font-size:15px;color:var(--tx-s);}
+    .c-gw{overflow:hidden;max-height:0;transition:max-height .35s cubic-bezier(.4,0,.2,1),opacity .25s;opacity:0;}
+    .c-gw.open{max-height:200px;opacity:1;}
+    .c-grid{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--br);margin:0 24px 12px;border-radius:6px;overflow:hidden;}
+    .c-gc{background:var(--bg-s);padding:10px 14px;display:flex;align-items:center;gap:10px;}
+    .c-gp{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+    .c-gll{font-family:var(--sans);font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--tx-m);margin-bottom:2px;}
+    .c-glv{font-family:var(--serif);font-size:15px;color:var(--tx-s);}
+    .c-sdiv{height:1px;background:var(--br);margin:0 24px 12px;}
+    .c-int{margin:0 24px 12px;padding:13px;background:var(--bg-sub);border-radius:6px;border:1px solid var(--br);}
+    .c-ih{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;}
+    .c-il{font-family:var(--sans);font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--gold-d);}
+    .c-iht{font-family:var(--serif);font-size:12px;font-style:italic;color:var(--tx-m);}
+    textarea.c-f{width:100%;background:transparent;border:none;font-family:var(--serif);font-size:16px;font-style:italic;font-weight:300;color:var(--tx-s);outline:none;resize:none;min-height:50px;line-height:1.5;}
+    textarea.c-f::placeholder{color:var(--tx-m);}
+    .c-acts{display:flex;gap:10px;margin:0 24px 16px;}
+    .c-btn{flex:1;padding:11px 8px;border-radius:6px;font-family:var(--sans);font-size:10px;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;border:1px solid var(--br-s);background:transparent;color:var(--gold);text-align:center;}
+    .c-btn.p{background:var(--gold-m);border-color:var(--gold-d);}
+
+    /* D */
+    .d-scroll{flex:1;overflow-y:auto;scrollbar-width:none;}
+    .d-scroll::-webkit-scrollbar{display:none;}
+    .d-page{min-height:100%;background:#0E0B0F;position:relative;}
+    .d-page::before{content:'';position:absolute;top:0;bottom:0;left:36px;width:1px;background:rgba(201,150,58,.08);pointer-events:none;}
+    .d-date-bar{padding:14px 24px 10px 48px;border-bottom:1px solid rgba(201,150,58,.1);display:flex;align-items:baseline;justify-content:space-between;}
+    .d-date-main{font-family:var(--serif);font-size:13px;font-style:italic;color:rgba(201,150,58,.5);font-weight:300;}
+    .d-lunar-inline{font-family:var(--sans);font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:rgba(201,150,58,.3);}
+    .d-heading{padding:16px 24px 0 48px;position:relative;}
+    .d-heading::before{content:'☽';position:absolute;left:10px;top:18px;font-family:var(--serif);font-size:16px;color:rgba(201,150,58,.25);}
+    .d-phase{font-family:var(--serif);font-size:32px;font-weight:300;color:var(--tx);line-height:1;margin-bottom:4px;}
+    .d-sign-line{font-family:var(--serif);font-size:15px;font-style:italic;color:rgba(228,185,106,.55);font-weight:300;}
+    .d-annotations{display:flex;flex-wrap:wrap;gap:6px;padding:10px 24px 14px 48px;border-bottom:1px solid rgba(201,150,58,.08);}
+    .d-ann{display:flex;align-items:center;gap:5px;padding:4px 9px;border:1px solid rgba(201,150,58,.12);border-radius:3px;background:rgba(201,150,58,.03);}
+    .d-ann-sym{font-family:var(--serif);font-size:13px;color:rgba(201,150,58,.5);}
+    .d-ann-val{font-family:var(--serif);font-size:13px;color:rgba(228,185,106,.55);}
+    .d-ann-lbl{font-family:var(--sans);font-size:8px;letter-spacing:.1em;text-transform:uppercase;color:rgba(201,150,58,.28);margin-left:2px;}
+    .d-body-text{padding:14px 24px 14px 48px;border-bottom:1px solid rgba(201,150,58,.08);position:relative;}
+    .d-body-text::before{content:'"';position:absolute;left:38px;top:12px;font-family:var(--serif);font-size:22px;color:rgba(201,150,58,.18);}
+    .d-body-text p{font-family:var(--serif);font-size:16px;font-weight:300;line-height:1.7;color:var(--tx-s);}
+    .d-body-text p strong{font-weight:400;color:var(--tx);font-style:normal;}
+    .d-boo-note{display:flex;align-items:center;gap:6px;margin-top:10px;}
+    .d-boo-av{width:16px;height:16px;border-radius:50%;background:var(--gold-m);border:1px solid var(--gold-d);display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-size:9px;color:var(--gold-d);flex-shrink:0;}
+    .d-boo-txt{font-family:var(--sans);font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:rgba(201,150,58,.3);}
+    .d-corr-section{padding:14px 24px 14px 48px;border-bottom:1px solid rgba(201,150,58,.08);position:relative;}
+    .d-corr-section::before{content:'✦';position:absolute;left:12px;top:16px;font-family:var(--serif);font-size:11px;color:rgba(201,150,58,.2);}
+    .d-corr-title{font-family:var(--sans);font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:rgba(201,150,58,.3);margin-bottom:10px;}
+    .d-corr-list{display:flex;flex-direction:column;gap:7px;}
+    .d-corr-row{display:flex;align-items:baseline;gap:8px;}
+    .d-corr-key{font-family:var(--sans);font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:rgba(201,150,58,.28);width:72px;flex-shrink:0;}
+    .d-corr-val{font-family:var(--serif);font-size:16px;color:var(--tx-s);}
+    .d-corr-note{font-family:var(--serif);font-size:12px;font-style:italic;color:rgba(201,150,58,.3);margin-left:6px;}
+    .d-aspect-section{padding:12px 24px 12px 48px;border-bottom:1px solid rgba(201,150,58,.08);display:flex;align-items:center;gap:14px;position:relative;}
+    .d-aspect-section::before{content:'△';position:absolute;left:12px;top:14px;font-family:var(--serif);font-size:13px;color:rgba(201,150,58,.18);}
+    .d-aspect-planets{font-family:var(--serif);font-size:20px;color:rgba(228,185,106,.65);margin-bottom:3px;}
+    .d-aspect-desc{font-family:var(--sans);font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:rgba(201,150,58,.3);}
+    .d-aspect-note{font-family:var(--serif);font-size:13px;font-style:italic;color:rgba(201,150,58,.35);margin-top:3px;}
+    .d-intention-section{padding:14px 24px 14px 48px;border-bottom:1px solid rgba(201,150,58,.08);position:relative;}
+    .d-intention-section::before{content:'↳';position:absolute;left:13px;top:16px;font-family:var(--sans);font-size:14px;color:rgba(201,150,58,.2);}
+    .d-int-label{font-family:var(--sans);font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:rgba(201,150,58,.28);margin-bottom:8px;}
+    textarea.d-field{width:100%;background:transparent;border:none;border-bottom:1px solid rgba(201,150,58,.12);font-family:var(--serif);font-size:17px;font-style:italic;font-weight:300;color:var(--tx-s);outline:none;resize:none;min-height:52px;line-height:1.6;padding-bottom:8px;}
+    textarea.d-field::placeholder{color:rgba(201,150,58,.2);}
+    .d-last-entry{margin:14px 24px 8px 48px;padding:12px 14px;border:1px solid rgba(201,150,58,.1);border-radius:4px;display:flex;align-items:center;justify-content:space-between;background:rgba(201,150,58,.02);position:relative;}
+    .d-last-entry::before{content:'';position:absolute;left:0;top:0;bottom:0;width:2px;background:rgba(201,150,58,.2);border-radius:2px 0 0 2px;}
+    .d-le-label{font-family:var(--sans);font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:rgba(201,150,58,.28);margin-bottom:3px;}
+    .d-le-val{font-family:var(--serif);font-size:15px;font-style:italic;color:var(--tx-s);}
+    .d-open-btn{margin:4px 24px 20px 48px;padding:11px;border:1px solid rgba(201,150,58,.15);border-radius:4px;text-align:center;font-family:var(--sans);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:rgba(201,150,58,.45);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;}
+    .d-open-btn span{font-family:var(--serif);font-size:16px;}
+    .d-nav{flex-shrink:0;border-top:1px solid rgba(201,150,58,.1);background:var(--bg-s);padding:10px 24px 16px 48px;display:flex;align-items:center;justify-content:space-between;}
+    .d-nav-date{font-family:var(--serif);font-size:12px;font-style:italic;color:rgba(201,150,58,.3);}
+    .d-nav-books{display:flex;gap:16px;}
+    .d-nav-book{font-family:var(--serif);font-size:18px;color:rgba(201,150,58,.25);cursor:pointer;transition:color .2s;}
+    .d-nav-book:hover{color:rgba(201,150,58,.6);}
+
+    /* Grimoire */
+    .g-scroll{flex:1;overflow-y:auto;scrollbar-width:none;}
+    .g-scroll::-webkit-scrollbar{display:none;}
+    .g-back{display:flex;align-items:center;gap:8px;padding:10px 20px;border-bottom:1px solid var(--br);cursor:pointer;flex-shrink:0;}
+    .g-back-arrow{color:var(--gold-d);font-size:14px;}
+    .g-back-label{font-family:var(--sans);font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--tx-m);}
+    .g-boo-attr{display:flex;align-items:center;gap:8px;padding:10px 24px;background:var(--bg-sub);border-bottom:1px solid var(--br);flex-shrink:0;}
+    .g-boo-av{width:22px;height:22px;border-radius:50%;background:var(--gold-m);border:1px solid var(--gold-d);display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-size:11px;color:var(--gold);flex-shrink:0;}
+    .g-boo-name{font-family:var(--sans);font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--gold-d);}
+    .g-boo-desc{font-family:var(--sans);font-size:9px;color:var(--tx-m);margin-top:1px;}
+    .g-section{padding:16px 24px;border-bottom:1px solid var(--br);}
+    .g-section-label{font-family:var(--sans);font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold-d);margin-bottom:10px;}
+    .g-uses{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;}
+    .g-use-tag{padding:5px 12px;border:1px solid var(--br-s);border-radius:4px;font-family:var(--serif);font-size:14px;color:var(--tx-s);}
+    .g-why{font-family:var(--serif);font-size:15px;font-weight:300;line-height:1.65;color:var(--tx-s);font-style:italic;padding:12px 14px;background:var(--bg-sub);border-radius:6px;border-left:2px solid var(--gold-d);}
+    .g-why strong{font-weight:400;color:var(--tx);font-style:normal;}
+    .g-assoc-grid{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--br);border-radius:6px;overflow:hidden;}
+    .g-assoc-cell{background:var(--bg-s);padding:10px 14px;}
+    .g-assoc-lbl{font-family:var(--sans);font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--tx-m);margin-bottom:3px;}
+    .g-assoc-val{font-family:var(--serif);font-size:15px;color:var(--tx-s);}
+    .g-hist{font-family:var(--serif);font-size:14px;font-weight:300;line-height:1.65;color:var(--tx-m);}
+    .g-privacy{margin:16px 24px;padding:12px 14px;background:var(--bg-sub);border-radius:6px;border:1px solid rgba(201,150,58,.1);display:flex;gap:10px;align-items:flex-start;}
+    .g-privacy-icon{font-family:var(--serif);font-size:18px;color:rgba(201,150,58,.3);flex-shrink:0;margin-top:1px;}
+    .g-privacy-text{font-family:var(--sans);font-size:10px;line-height:1.6;color:var(--tx-m);}
+    .g-privacy-text strong{color:var(--tx-s);font-weight:500;}
+    .g-add-btn{display:flex;gap:10px;margin:0 24px 20px;}
+    .g-btn{flex:1;padding:12px 8px;border-radius:6px;font-family:var(--sans);font-size:10px;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;border:1px solid var(--br-s);background:transparent;color:var(--gold);text-align:center;}
+    .g-btn.p{background:var(--gold-m);border-color:var(--gold-d);}
+  </style>
+</head>
+<body>
+<div class="shell">
+  <div class="vtabs">
+    <button class="vtab active" onclick="sv('a')">A · Almanac</button>
+    <button class="vtab" onclick="sv('b')">B · Oracle</button>
+    <button class="vtab" onclick="sv('c')">C · Ritual</button>
+    <button class="vtab" onclick="sv('d')">D · Shadows</button>
+    <button class="vtab" onclick="sv('g')">Grimoire ↗</button>
+  </div>
+  <div class="wrap">
+
+    <!-- A -->
+    <div class="screen active" id="screen-a">
+      <div class="sbar"><span>9:41</span><span>Wed · Jun 17</span></div>
+      <div class="a-scroll">
+        <div class="a-hdr">
+          <div class="a-kicker">Daily Energy · June 17, 2026</div>
+          <div class="a-hl">Waxing Gibbous</div>
+          <div class="a-sub">Moon in Scorpio · 78% illuminated</div>
+        </div>
+        <div class="a-rule"></div>
+        <div class="a-grid">
+          <div class="a-cell"><div class="a-cl">Ruling planet</div><div class="a-cv"><em>Mars</em> / Pluto<small>Scorpio co-rulers</small></div></div>
+          <div class="a-cell"><div class="a-cl">Element</div><div class="a-cv">Water</div></div>
+          <div class="a-cell"><div class="a-cl">Planetary hour</div><div class="a-cv"><em>Saturn</em><small>as of 9:41 am</small></div></div>
+          <div class="a-cell"><div class="a-cl">Quality</div><div class="a-cv">Fixed · Yin</div></div>
+          <div class="a-cell"><div class="a-cl">Void of course</div><div class="a-cv">No · until 11:22 pm</div></div>
+          <div class="a-cell"><div class="a-cl">Lunar day</div><div class="a-cv"><em>17</em></div></div>
+        </div>
+        <div class="boo-interp">
+          <p>Scorpio gibbous is for finishing, not starting. If you have a working in progress, today is when it wants attention. The trine to Venus is real — anything involving devotion, beauty, or binding with love has genuine support right now. Don't manufacture urgency if you don't have it. The moon doesn't care.</p>
+          <div class="boo-byline">
+            <div class="boo-avatar">B</div>
+            <span class="boo-name">Boo</span>
+            <span class="boo-role">· practitioner, co-founder</span>
+          </div>
+        </div>
+        <div class="a-acts">
+          <div class="a-btn p" onclick="openCurtain('a')">Open a book</div>
+          <div class="a-btn">Log something</div>
+        </div>
+        <div class="a-qrow">
+          <div><div class="a-ql">Last working</div><div class="a-qv">Binding spell, draft 2</div></div>
+          <span style="color:var(--gold-d)">→</span>
+        </div>
+        <div class="a-qrow">
+          <div><div class="a-ql">Ingress</div><div class="a-qv">Sagittarius in 14h 32m</div></div>
+          <div style="font-family:var(--serif);font-size:12px;font-style:italic;color:var(--tx-m)">Rising: Virgo</div>
+        </div>
+      </div>
+      <div class="pull" id="pull-a" onclick="openCurtain('a')"><div class="pull-h"></div><div class="pull-lbl">Open a book</div></div>
+      <div class="bdrop" id="bdrop-a" onclick="closeCurtain('a')"></div>
+      <div class="curtain" id="curtain-a">
+        <div class="c-hdl"></div><div class="c-ttl">Open a book</div>
+        <div class="c-nav">
+          <div class="c-row" onclick="closeCurtain('a');sv('g')"><div class="c-left"><div class="c-glyph">◎</div><div><div class="c-name">Grimoire</div><div class="c-sub">Reference · sourced by practitioners</div></div></div><div class="c-arr">→</div></div>
+          <div class="c-div"></div>
+          <div class="c-row" onclick="closeCurtain('a')"><div class="c-left"><div class="c-glyph">◑</div><div><div class="c-name">Book of Mirrors</div><div class="c-sub">Yours · encrypted · never shared</div></div></div><div class="c-arr">→</div></div>
+          <div class="c-div"></div>
+          <div class="c-row" onclick="closeCurtain('a')"><div class="c-left"><div class="c-glyph">☽</div><div><div class="c-name">Book of Shadows</div><div class="c-sub">Yours · private by default</div></div></div><div class="c-arr">→</div></div>
+        </div>
+        <div class="c-cls" onclick="closeCurtain('a')">↑ close</div>
+      </div>
+      <div class="bnav">
+        <div class="bnav-item active"><div class="bnav-sec">I</div><div class="bnav-ttl">Today</div></div>
+        <div class="bnav-item" onclick="sv('g')"><div class="bnav-sec">II</div><div class="bnav-ttl">Grimoire</div></div>
+        <div class="bnav-item"><div class="bnav-sec">III</div><div class="bnav-ttl">Mirrors</div></div>
+        <div class="bnav-item"><div class="bnav-sec">IV</div><div class="bnav-ttl">Shadows</div></div>
+      </div>
+    </div>
+
+    <!-- B -->
+    <div class="screen" id="screen-b">
+      <div class="sbar"><span>9:41</span><span>Wed · Jun 17</span></div>
+      <div class="b-body">
+        <div class="b-dot" id="b-dot" onclick="toggleBMenu()"><span>···</span></div>
+        <div class="b-menu" id="b-menu">
+          <div class="b-mi-row" onclick="sv('g');document.getElementById('b-menu').classList.remove('open')"><span class="b-mg">◎</span><span class="b-ml2">Grimoire</span></div>
+          <div class="b-mi-row"><span class="b-mg">◑</span><span class="b-ml2">Book of Mirrors</span></div>
+          <div class="b-mi-row"><span class="b-mg">☽</span><span class="b-ml2">Book of Shadows</span></div>
+        </div>
+        <div class="b-date">Wednesday · 17 June 2026</div>
+        <svg class="b-diagram" viewBox="0 0 196 196" xmlns="http://www.w3.org/2000/svg">
+          <defs><radialGradient id="bML" cx="38%" cy="32%" r="65%"><stop offset="0%" stop-color="#E4B96A" stop-opacity="0.75"/><stop offset="100%" stop-color="#C9963A" stop-opacity="0.45"/></radialGradient><clipPath id="bMC"><circle cx="98" cy="98" r="38"/></clipPath></defs>
+          <line x1="98" y1="4" x2="98" y2="15" stroke="rgba(201,150,58,0.65)" stroke-width="0.8"/><line x1="143" y1="15" x2="137" y2="24" stroke="rgba(201,150,58,0.65)" stroke-width="0.8"/><line x1="177" y1="51" x2="168" y2="57" stroke="rgba(201,150,58,0.65)" stroke-width="0.8"/><line x1="192" y1="98" x2="181" y2="98" stroke="rgba(201,150,58,0.65)" stroke-width="0.8"/><line x1="177" y1="145" x2="168" y2="139" stroke="rgba(201,150,58,0.65)" stroke-width="0.8"/><line x1="143" y1="181" x2="137" y2="172" stroke="rgba(201,150,58,0.65)" stroke-width="0.8"/><line x1="98" y1="192" x2="98" y2="181" stroke="rgba(201,150,58,0.65)" stroke-width="0.8"/><line x1="53" y1="181" x2="59" y2="172" stroke="rgba(201,150,58,0.65)" stroke-width="0.8"/><line x1="19" y1="145" x2="28" y2="139" stroke="rgba(201,150,58,0.65)" stroke-width="0.8"/><line x1="4" y1="98" x2="15" y2="98" stroke="rgba(201,150,58,0.65)" stroke-width="0.8"/><line x1="19" y1="51" x2="28" y2="57" stroke="rgba(201,150,58,0.65)" stroke-width="0.8"/><line x1="53" y1="15" x2="59" y2="24" stroke="rgba(201,150,58,0.65)" stroke-width="0.8"/>
+          <circle cx="98" cy="98" r="90" fill="none" stroke="rgba(201,150,58,0.32)" stroke-width="0.6"/>
+          <text x="98" y="24" font-family="serif" font-size="8" fill="rgba(201,150,58,0.22)" text-anchor="middle">♈</text><text x="136" y="35" font-family="serif" font-size="8" fill="rgba(201,150,58,0.22)" text-anchor="middle">♉</text><text x="163" y="64" font-family="serif" font-size="8" fill="rgba(201,150,58,0.22)" text-anchor="middle">♊</text><text x="172" y="102" font-family="serif" font-size="8" fill="rgba(201,150,58,0.22)" text-anchor="middle">♋</text><text x="163" y="140" font-family="serif" font-size="8" fill="rgba(201,150,58,0.22)" text-anchor="middle">♌</text><text x="136" y="167" font-family="serif" font-size="8" fill="rgba(201,150,58,0.22)" text-anchor="middle">♍</text><text x="98" y="178" font-family="serif" font-size="8" fill="rgba(201,150,58,0.22)" text-anchor="middle">♎</text>
+          <text x="60" y="167" font-family="serif" font-size="10" font-weight="bold" fill="rgba(228,185,106,0.75)" text-anchor="middle">♏</text>
+          <text x="33" y="140" font-family="serif" font-size="8" fill="rgba(201,150,58,0.22)" text-anchor="middle">♐</text><text x="24" y="102" font-family="serif" font-size="8" fill="rgba(201,150,58,0.22)" text-anchor="middle">♑</text><text x="33" y="64" font-family="serif" font-size="8" fill="rgba(201,150,58,0.22)" text-anchor="middle">♒</text><text x="60" y="35" font-family="serif" font-size="8" fill="rgba(201,150,58,0.22)" text-anchor="middle">♓</text>
+          <circle cx="98" cy="98" r="60" fill="none" stroke="rgba(201,150,58,0.14)" stroke-width="0.4"/>
+          <path d="M 98 8 A 90 90 0 1 1 34.5 157.5" fill="none" stroke="rgba(201,150,58,0.13)" stroke-width="3"/>
+          <circle cx="30.4" cy="79.9" r="2.8" fill="rgba(201,150,58,0.88)"/>
+          <path d="M 98 8 A 90 90 0 1 1 71.6 162.4" fill="none" stroke="rgba(201,150,58,0.48)" stroke-width="1.2" stroke-linecap="round"/>
+          <line x1="52" y1="144" x2="65.5" y2="41.7" stroke="rgba(228,185,106,0.2)" stroke-width="1" stroke-dasharray="4 6"/>
+          <circle cx="146" cy="55" r="2.5" fill="rgba(201,150,58,0.2)"/><text x="156" y="51" font-family="serif" font-size="9" fill="rgba(201,150,58,0.2)" text-anchor="middle">♂</text>
+          <circle cx="131" cy="154" r="2.5" fill="rgba(201,150,58,0.2)"/><text x="142" y="163" font-family="serif" font-size="9" fill="rgba(201,150,58,0.2)" text-anchor="middle">♄</text>
+          <circle cx="37" cy="76" r="2.5" fill="rgba(201,150,58,0.2)"/><text x="27" y="71" font-family="serif" font-size="9" fill="rgba(201,150,58,0.2)" text-anchor="middle">♃</text>
+          <circle cx="52" cy="144" r="4" fill="rgba(228,185,106,0.75)"/><text x="40" y="155" font-family="serif" font-size="11" font-weight="bold" fill="rgba(228,185,106,0.6)" text-anchor="middle">☽</text>
+          <circle cx="65.5" cy="42" r="4" fill="rgba(228,185,106,0.75)"/><text x="56" y="32" font-family="serif" font-size="11" font-weight="bold" fill="rgba(228,185,106,0.6)" text-anchor="middle">♀</text>
+          <circle cx="98" cy="98" r="38" fill="#0A0810"/>
+          <g clip-path="url(#bMC)"><rect x="60" y="60" width="76" height="76" fill="rgba(8,6,12,0.92)"/><path d="M 98 60 A 38 38 0 0 1 98 136 Z" fill="url(#bML)"/><path d="M 76.7 60 A 21.3 38 0 0 1 76.7 136 L 98 136 A 38 38 0 0 0 98 60 Z" fill="url(#bML)"/></g>
+          <circle cx="98" cy="98" r="38" fill="none" stroke="rgba(201,150,58,0.4)" stroke-width="0.9"/>
+          <text x="98" y="95" font-family="Cormorant Garamond,Georgia,serif" font-size="22" font-weight="300" fill="rgba(228,185,106,0.92)" text-anchor="middle" dominant-baseline="middle">17</text>
+          <text x="98" y="112" font-family="Inter,sans-serif" font-size="6" font-weight="500" fill="rgba(201,150,58,0.5)" text-anchor="middle" letter-spacing="1.6">LUNAR DAY</text>
+        </svg>
+        <div>
+          <div class="b-ew">Waxing Gibbous · Scorpio</div>
+          <div class="b-stmt">The gibbous wants finishing. If you have a working, today is when it wants your attention.</div>
+          <div class="b-byline">— Boo</div>
+        </div>
+        <div class="b-div"><div class="b-dl"></div><div class="b-dg">✦</div><div class="b-dl"></div></div>
+        <div class="b-meta">
+          <div class="b-mi"><div class="b-ml">Element</div><div class="b-mv">Water</div></div>
+          <div class="b-mi"><div class="b-ml">Planet</div><div class="b-mv">Mars · Pluto</div></div>
+          <div class="b-mi"><div class="b-ml">Illuminated</div><div class="b-mv">78%</div></div>
+        </div>
+        <div class="b-cap">✦</div>
+      </div>
+    </div>
+
+    <!-- C -->
+    <div class="screen" id="screen-c">
+      <div class="sbar"><span>9:41</span><span>Wed · Jun 17</span></div>
+      <div class="pull" id="pull-c" onclick="openCurtain('c')"><div class="pull-h"></div><div class="pull-lbl">Open a book</div></div>
+      <div class="bdrop" id="bdrop-c" onclick="closeCurtain('c')"></div>
+      <div class="curtain" id="curtain-c">
+        <div class="c-hdl"></div><div class="c-ttl">Open a book</div>
+        <div class="c-nav">
+          <div class="c-row" onclick="closeCurtain('c');sv('g')"><div class="c-left"><div class="c-glyph">◎</div><div><div class="c-name">Grimoire</div><div class="c-sub">Reference · sourced by practitioners</div></div></div><div class="c-arr">→</div></div>
+          <div class="c-div"></div>
+          <div class="c-row" onclick="closeCurtain('c')"><div class="c-left"><div class="c-glyph">◑</div><div><div class="c-name">Book of Mirrors</div><div class="c-sub">Yours · encrypted · never shared</div></div></div><div class="c-arr">→</div></div>
+          <div class="c-div"></div>
+          <div class="c-row" onclick="closeCurtain('c')"><div class="c-left"><div class="c-glyph">☽</div><div><div class="c-name">Book of Shadows</div><div class="c-sub">Yours · private by default</div></div></div><div class="c-arr">→</div></div>
+        </div>
+        <div class="c-cls" onclick="closeCurtain('c')">↑ close</div>
+      </div>
+      <div class="c-atmos">
+        <svg viewBox="0 0 390 236" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">
+          <defs><radialGradient id="cML" cx="40%" cy="35%" r="65%"><stop offset="0%" stop-color="#E4B96A" stop-opacity="0.72"/><stop offset="100%" stop-color="#C9963A" stop-opacity="0.45"/></radialGradient><radialGradient id="cGlow" cx="52%" cy="50%" r="50%"><stop offset="0%" stop-color="#E4B96A" stop-opacity="0.10"/><stop offset="60%" stop-color="#C9963A" stop-opacity="0.04"/><stop offset="100%" stop-color="#C9963A" stop-opacity="0"/></radialGradient><clipPath id="cMC"><circle cx="195" cy="118" r="52"/></clipPath></defs>
+          <ellipse cx="205" cy="118" rx="90" ry="90" fill="url(#cGlow)"/>
+          <circle cx="195" cy="118" r="136" fill="none" stroke="rgba(201,150,58,0.08)" stroke-width="0.6"/><circle cx="195" cy="118" r="116" fill="none" stroke="rgba(201,150,58,0.07)" stroke-width="0.5"/><circle cx="195" cy="118" r="96" fill="none" stroke="rgba(201,150,58,0.06)" stroke-width="0.5"/>
+          <line x1="195" y1="66" x2="195" y2="81" stroke="rgba(201,150,58,0.07)" stroke-width="0.4"/><line x1="222" y1="69" x2="215" y2="82" stroke="rgba(201,150,58,0.07)" stroke-width="0.4"/><line x1="242" y1="88" x2="232" y2="97" stroke="rgba(201,150,58,0.07)" stroke-width="0.4"/><line x1="249" y1="118" x2="234" y2="118" stroke="rgba(201,150,58,0.07)" stroke-width="0.4"/><line x1="242" y1="148" x2="232" y2="139" stroke="rgba(201,150,58,0.07)" stroke-width="0.4"/><line x1="222" y1="167" x2="215" y2="154" stroke="rgba(201,150,58,0.07)" stroke-width="0.4"/><line x1="195" y1="174" x2="195" y2="159" stroke="rgba(201,150,58,0.07)" stroke-width="0.4"/>
+          <line x1="168" y1="167" x2="175" y2="154" stroke="rgba(201,150,58,0.22)" stroke-width="0.9"/>
+          <line x1="148" y1="148" x2="158" y2="139" stroke="rgba(201,150,58,0.07)" stroke-width="0.4"/><line x1="141" y1="118" x2="156" y2="118" stroke="rgba(201,150,58,0.07)" stroke-width="0.4"/><line x1="148" y1="88" x2="158" y2="97" stroke="rgba(201,150,58,0.07)" stroke-width="0.4"/><line x1="168" y1="69" x2="175" y2="82" stroke="rgba(201,150,58,0.07)" stroke-width="0.4"/>
+          <path d="M 105.1 170.0 A 104 104 0 0 1 143.0 208.0" fill="none" stroke="rgba(201,150,58,0.38)" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M 195 -10 A 128 128 0 1 1 67.2 143.8" fill="none" stroke="rgba(201,150,58,0.22)" stroke-width="1.5" stroke-linecap="round"/>
+          <circle cx="195" cy="6" r="1.2" fill="rgba(201,150,58,0.20)"/><circle cx="224" cy="10" r="1.2" fill="rgba(201,150,58,0.20)"/><circle cx="249" cy="24" r="1.2" fill="rgba(201,150,58,0.20)"/><circle cx="265" cy="46" r="1.2" fill="rgba(201,150,58,0.20)"/><circle cx="271" cy="74" r="1.2" fill="rgba(201,150,58,0.20)"/><circle cx="265" cy="102" r="1.2" fill="rgba(201,150,58,0.20)"/><circle cx="249" cy="124" r="1.2" fill="rgba(201,150,58,0.20)"/><circle cx="224" cy="140" r="1.2" fill="rgba(201,150,58,0.20)"/><circle cx="195" cy="146" r="1.2" fill="rgba(201,150,58,0.20)"/><circle cx="166" cy="140" r="1.2" fill="rgba(201,150,58,0.20)"/><circle cx="141" cy="124" r="1.2" fill="rgba(201,150,58,0.20)"/><circle cx="125" cy="102" r="1.2" fill="rgba(201,150,58,0.20)"/><circle cx="119" cy="74" r="1.2" fill="rgba(201,150,58,0.20)"/><circle cx="125" cy="46" r="1.2" fill="rgba(201,150,58,0.20)"/><circle cx="141" cy="24" r="1.2" fill="rgba(201,150,58,0.20)"/><circle cx="166" cy="10" r="1.2" fill="rgba(201,150,58,0.20)"/><circle cx="181" cy="6" r="1.2" fill="rgba(201,150,58,0.20)"/><circle cx="196" cy="6" r="1.2" fill="rgba(201,150,58,0.20)"/><circle cx="210" cy="7" r="1.2" fill="rgba(201,150,58,0.20)"/>
+          <circle cx="224" cy="12" r="3" fill="rgba(201,150,58,0.88)"/>
+          <circle cx="236" cy="20" r="1.2" fill="rgba(201,150,58,0.07)"/><circle cx="246" cy="31" r="1.2" fill="rgba(201,150,58,0.07)"/><circle cx="254" cy="44" r="1.2" fill="rgba(201,150,58,0.07)"/><circle cx="258" cy="59" r="1.2" fill="rgba(201,150,58,0.07)"/>
+          <line x1="133" y1="180" x2="151" y2="42" stroke="rgba(228,185,106,0.22)" stroke-width="1" stroke-dasharray="5 7"/>
+          <circle cx="260" cy="59" r="2.2" fill="rgba(201,150,58,0.2)"/><text x="272" y="55" font-family="serif" font-size="10" fill="rgba(201,150,58,0.2)" text-anchor="middle">♂</text>
+          <circle cx="249" cy="197" r="2.2" fill="rgba(201,150,58,0.2)"/><text x="258" y="210" font-family="serif" font-size="10" fill="rgba(201,150,58,0.2)" text-anchor="middle">♄</text>
+          <circle cx="112" cy="88" r="2.2" fill="rgba(201,150,58,0.2)"/><text x="100" y="83" font-family="serif" font-size="10" fill="rgba(201,150,58,0.2)" text-anchor="middle">♃</text>
+          <circle cx="133" cy="180" r="4" fill="rgba(228,185,106,0.75)"/><text x="120" y="194" font-family="serif" font-size="11" font-weight="bold" fill="rgba(228,185,106,0.6)" text-anchor="middle">☽</text>
+          <circle cx="151" cy="42" r="4" fill="rgba(228,185,106,0.75)"/><text x="140" y="31" font-family="serif" font-size="11" font-weight="bold" fill="rgba(228,185,106,0.6)" text-anchor="middle">♀</text>
+          <circle cx="195" cy="118" r="52" fill="#0A0810"/>
+          <g clip-path="url(#cMC)"><rect x="143" y="66" width="104" height="104" fill="rgba(8,6,12,0.9)"/><path d="M 195 66 A 52 52 0 0 1 195 170 Z" fill="url(#cML)"/><path d="M 165.9 66 A 29.1 52 0 0 1 165.9 170 L 195 170 A 52 52 0 0 0 195 66 Z" fill="url(#cML)"/></g>
+          <circle cx="195" cy="118" r="52" fill="none" stroke="rgba(201,150,58,0.38)" stroke-width="0.9"/>
+          <text x="195" y="115" font-family="Cormorant Garamond,Georgia,serif" font-size="28" font-weight="300" fill="rgba(228,185,106,0.92)" text-anchor="middle" dominant-baseline="middle">17</text>
+          <text x="195" y="133" font-family="Inter,sans-serif" font-size="6.5" font-weight="500" fill="rgba(201,150,58,0.5)" text-anchor="middle" letter-spacing="1.8">LUNAR DAY</text>
+        </svg>
+        <div class="c-mmeta"><div class="c-mpn">Waxing Gibbous · 78%</div><div class="c-msn">Moon in Scorpio</div></div>
+        <div class="c-asp"><div class="c-aspg">☽ △ ♀</div><div class="c-aspt">Trine</div></div>
+        <div class="c-fade"></div>
+      </div>
+      <div class="c-ingress"><span class="c-it">Ingress</span><span class="c-sep">·</span><span class="c-iv">Sagittarius in 14h 32m</span><span class="c-sep">·</span><span class="c-it">Rising</span><span class="c-sep">·</span><span class="c-iv">Virgo</span></div>
+      <div class="c-ebanner"><div><div class="c-el">Today's energy</div><div class="c-ev">Scorpio gibbous. For finishing, not starting.</div></div><div class="c-pg">♏</div></div>
+      <div class="c-scroll">
+        <div class="c-ch"><div class="c-cl">Correspondences</div><button class="c-mb" id="c-mb" onclick="toggleGrid()"><span id="c-mbl">More</span><span class="c-mc"></span></button></div>
+        <div class="c-pw"><div class="c-ps">
+          <div class="c-pill"><div class="c-pd" style="background:#3A6B8A"></div><div><div class="c-pll">Element</div><div class="c-plv">Water</div></div></div>
+          <div class="c-pill"><div class="c-pd" style="background:#8B3A3A"></div><div><div class="c-pll">Planet</div><div class="c-plv">Mars · Pluto</div></div></div>
+          <div class="c-pill"><div class="c-pd" style="background:#2A2535;border:1px solid #7A5A1E"></div><div><div class="c-pll">Stone</div><div class="c-plv">Obsidian</div></div></div>
+          <div class="c-pill"><div class="c-pd" style="background:#3D6B4A"></div><div><div class="c-pll">Herb</div><div class="c-plv">Wormwood</div></div></div>
+          <div class="c-pill"><div class="c-pd" style="background:#5C3A6B"></div><div><div class="c-pll">Color</div><div class="c-plv">Deep crimson</div></div></div>
+        </div></div>
+        <div class="c-gw" id="c-gw">
+          <div class="c-grid">
+            <div class="c-gc"><div class="c-gp" style="background:#3A6B8A"></div><div><div class="c-gll">Element</div><div class="c-glv">Water</div></div></div>
+            <div class="c-gc"><div class="c-gp" style="background:#8B3A3A"></div><div><div class="c-gll">Planet</div><div class="c-glv">Mars · Pluto</div></div></div>
+            <div class="c-gc"><div class="c-gp" style="background:#2A2535;border:1px solid #7A5A1E"></div><div><div class="c-gll">Stone</div><div class="c-glv">Obsidian</div></div></div>
+            <div class="c-gc"><div class="c-gp" style="background:#3D6B4A"></div><div><div class="c-gll">Herb</div><div class="c-glv">Wormwood</div></div></div>
+            <div class="c-gc"><div class="c-gp" style="background:#5C3A6B"></div><div><div class="c-gll">Color</div><div class="c-glv">Deep crimson</div></div></div>
+            <div class="c-gc"><div class="c-gp" style="background:#5A3A2A"></div><div><div class="c-gll">Tarot</div><div class="c-glv">Death · Judgment</div></div></div>
+          </div>
+        </div>
+        <div class="c-sdiv"></div>
+        <div class="c-int"><div class="c-ih"><div class="c-il">Today's intention</div><div class="c-iht">optional</div></div><textarea class="c-f" placeholder="What do you intend to call in…" rows="3"></textarea></div>
+        <div class="c-acts"><div class="c-btn p">Begin ritual</div><div class="c-btn" onclick="openCurtain('c')">Open a book</div></div>
+      </div>
+    </div>
+
+    <!-- D -->
+    <div class="screen" id="screen-d">
+      <div class="sbar"><span>9:41</span><span>Wed · Jun 17</span></div>
+      <div class="pull" id="pull-d" onclick="openCurtain('d')"><div class="pull-h"></div><div class="pull-lbl">Open a book</div></div>
+      <div class="bdrop" id="bdrop-d" onclick="closeCurtain('d')"></div>
+      <div class="curtain" id="curtain-d">
+        <div class="c-hdl"></div><div class="c-ttl">Open a book</div>
+        <div class="c-nav">
+          <div class="c-row" onclick="closeCurtain('d');sv('g')"><div class="c-left"><div class="c-glyph">◎</div><div><div class="c-name">Grimoire</div><div class="c-sub">Reference · sourced by practitioners</div></div></div><div class="c-arr">→</div></div>
+          <div class="c-div"></div>
+          <div class="c-row" onclick="closeCurtain('d')"><div class="c-left"><div class="c-glyph">◑</div><div><div class="c-name">Book of Mirrors</div><div class="c-sub">Yours · encrypted · never shared</div></div></div><div class="c-arr">→</div></div>
+          <div class="c-div"></div>
+          <div class="c-row" onclick="closeCurtain('d')"><div class="c-left"><div class="c-glyph">☽</div><div><div class="c-name">Book of Shadows</div><div class="c-sub">Yours · private by default</div></div></div><div class="c-arr">→</div></div>
+        </div>
+        <div class="c-cls" onclick="closeCurtain('d')">↑ close</div>
+      </div>
+      <div class="d-scroll">
+        <div class="d-page">
+          <div class="d-date-bar"><div class="d-date-main">Wednesday, 17th June 2026</div><div class="d-lunar-inline">☽ Day 17</div></div>
+          <div class="d-heading"><div class="d-phase">Waxing Gibbous</div><div class="d-sign-line">Moon in Scorpio, 78° illuminated</div></div>
+          <div class="d-annotations">
+            <div class="d-ann"><span class="d-ann-sym">♏</span><span class="d-ann-val">Scorpio</span><span class="d-ann-lbl">sign</span></div>
+            <div class="d-ann"><span class="d-ann-sym">♄</span><span class="d-ann-val">Saturn</span><span class="d-ann-lbl">hour</span></div>
+            <div class="d-ann"><span class="d-ann-sym">◯</span><span class="d-ann-val">Water</span><span class="d-ann-lbl">element</span></div>
+            <div class="d-ann"><span class="d-ann-sym">⊕</span><span class="d-ann-val">Fixed · Yin</span><span class="d-ann-lbl">quality</span></div>
+            <div class="d-ann"><span class="d-ann-sym">↑</span><span class="d-ann-val">Virgo</span><span class="d-ann-lbl">rising</span></div>
+          </div>
+          <div class="d-body-text">
+            <p><strong>Scorpio gibbous is for finishing.</strong> If something's been building, today is the day to close it. The trine to Venus is a genuine support — devotional work, binding with love, beauty-adjacent magic all have traction. Don't invent workings if you don't have them. The moon doesn't manufacture urgency for you.</p>
+            <div class="d-boo-note"><div class="d-boo-av">B</div><span class="d-boo-txt">Boo · practitioner, co-founder</span></div>
+          </div>
+          <div class="d-corr-section">
+            <div class="d-corr-title">Correspondences</div>
+            <div class="d-corr-list">
+              <div class="d-corr-row"><span class="d-corr-key">Stone</span><span class="d-corr-val">Obsidian</span><span class="d-corr-note">also onyx</span></div>
+              <div class="d-corr-row"><span class="d-corr-key">Herb</span><span class="d-corr-val">Wormwood</span><span class="d-corr-note">mugwort works</span></div>
+              <div class="d-corr-row"><span class="d-corr-key">Color</span><span class="d-corr-val">Deep crimson</span></div>
+              <div class="d-corr-row"><span class="d-corr-key">Tarot</span><span class="d-corr-val">Death · Judgment</span></div>
+              <div class="d-corr-row"><span class="d-corr-key">Planet</span><span class="d-corr-val">Mars · Pluto</span><span class="d-corr-note">co-rulers</span></div>
+            </div>
+          </div>
+          <div class="d-aspect-section">
+            <svg width="44" height="44" viewBox="0 0 44 44"><circle cx="22" cy="22" r="20" fill="none" stroke="rgba(201,150,58,0.15)" stroke-width="0.6"/><circle cx="22" cy="4" r="3" fill="rgba(228,185,106,0.6)"/><circle cx="36" cy="34" r="3" fill="rgba(228,185,106,0.6)"/><circle cx="8" cy="34" r="2" fill="rgba(201,150,58,0.3)"/><line x1="22" y1="4" x2="36" y2="34" stroke="rgba(228,185,106,0.25)" stroke-width="0.8" stroke-dasharray="3 4"/><text x="22" y="26" font-family="serif" font-size="9" fill="rgba(201,150,58,0.35)" text-anchor="middle">△</text></svg>
+            <div><div class="d-aspect-planets">☽ △ ♀</div><div class="d-aspect-desc">Moon trine Venus · harmonious</div><div class="d-aspect-note">good for devotional work, beauty, binding with love</div></div>
+          </div>
+          <div style="padding:10px 24px 10px 48px;border-bottom:1px solid rgba(201,150,58,.08);position:relative;">
+            <div style="position:absolute;left:13px;top:12px;font-family:var(--serif);font-size:12px;color:rgba(201,150,58,.18);">→</div>
+            <span style="font-family:var(--sans);font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:rgba(201,150,58,.28);">Ingress </span>
+            <span style="font-family:var(--serif);font-size:15px;font-style:italic;color:var(--tx-s);"> Sagittarius in 14h 32m</span>
+            <span style="font-family:var(--sans);font-size:9px;color:rgba(201,150,58,.2);margin-left:6px;">then fire energy</span>
+          </div>
+          <div class="d-intention-section">
+            <div class="d-int-label">Today's intention</div>
+            <textarea class="d-field" placeholder="Write your intention for this day…" rows="3"></textarea>
+          </div>
+          <div class="d-last-entry">
+            <div><div class="d-le-label">Continue working</div><div class="d-le-val">Binding spell, draft 2</div></div>
+            <span style="color:rgba(201,150,58,.3)">→</span>
+          </div>
+          <div class="d-open-btn" onclick="openCurtain('d')"><span>☽</span> Open Book of Shadows</div>
+        </div>
+      </div>
+      <div class="d-nav">
+        <div class="d-nav-date">Jun 17, 2026 · Lunar day 17</div>
+        <div class="d-nav-books">
+          <div class="d-nav-book" onclick="sv('g')" title="Grimoire">◎</div>
+          <div class="d-nav-book" title="Book of Mirrors">◑</div>
+          <div class="d-nav-book" style="color:rgba(228,185,106,0.5)" title="Book of Shadows">☽</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Grimoire -->
+    <div class="screen" id="screen-g">
+      <div class="sbar"><span>9:41</span><span>Grimoire</span></div>
+      <div class="g-back" onclick="sv('a')"><span class="g-back-arrow">←</span><span class="g-back-label">Daily Energy</span></div>
+      <div class="g-boo-attr">
+        <div class="g-boo-av">B</div>
+        <div><div class="g-boo-name">Curated by Boo · practitioner, co-founder</div><div class="g-boo-desc">Real practice, verified sources. Not Wikipedia.</div></div>
+      </div>
+      <div class="g-scroll">
+        <div style="padding:20px 24px 14px;border-bottom:1px solid var(--br);">
+          <div style="font-family:var(--sans);font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:var(--gold-d);margin-bottom:6px;">Herb · Apothecary</div>
+          <div style="font-family:var(--serif);font-size:36px;font-weight:300;color:var(--tx);line-height:1;">Lavender</div>
+          <div style="font-family:var(--serif);font-size:15px;font-style:italic;color:var(--tx-m);margin-top:3px;">Lavandula angustifolia</div>
+        </div>
+        <div class="g-section">
+          <div class="g-section-label">Magical uses</div>
+          <div class="g-uses">
+            <div class="g-use-tag">Peace</div><div class="g-use-tag">Sleep</div><div class="g-use-tag">Protection</div><div class="g-use-tag">Love</div><div class="g-use-tag">Purification</div>
+          </div>
+          <div class="g-why">Lavender has been used in ritual purification since at least Egyptian practice — priests offered it to Isis and Hathor. <strong>It works in calming contexts because it actually calms.</strong> The clinical research on lavender and anxiety is real. We include it here as traditional correspondence and as something that has physiological traction. Both things are true.</div>
+        </div>
+        <div class="g-section">
+          <div class="g-section-label">Associations</div>
+          <div class="g-assoc-grid">
+            <div class="g-assoc-cell"><div class="g-assoc-lbl">Planet</div><div class="g-assoc-val">Moon · Mercury</div></div>
+            <div class="g-assoc-cell"><div class="g-assoc-lbl">Element</div><div class="g-assoc-val">Air</div></div>
+            <div class="g-assoc-cell"><div class="g-assoc-lbl">Sign</div><div class="g-assoc-val">Gemini · Virgo</div></div>
+            <div class="g-assoc-cell"><div class="g-assoc-lbl">Chakra</div><div class="g-assoc-val">Crown · Third Eye</div></div>
+          </div>
+        </div>
+        <div class="g-section">
+          <div class="g-section-label">Historical context</div>
+          <div class="g-hist">Egyptian priests and priestesses used lavender as a ritual purification herb, offering it to deities linked with healing and magic, including Isis and Hathor. It was also believed to calm the spirit for peaceful transition into the afterlife. Medieval European practitioners used it in sachets for protection and to ward against the evil eye. The name derives from Latin <em>lavare</em>, to wash — its association with cleansing is not metaphorical.</div>
+        </div>
+        <div class="g-privacy">
+          <div class="g-privacy-icon">◑</div>
+          <div class="g-privacy-text"><strong>Your Book of Mirrors entries are encrypted and yours alone.</strong> Not us, not law enforcement, not anyone without your explicit consent. If you're tracking how this herb affects your practice, that data never leaves your device unencrypted.</div>
+        </div>
+        <div class="g-add-btn">
+          <div class="g-btn p">Add to my Book of Shadows</div>
+          <div class="g-btn">Save to Mirrors</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+function sv(v){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.vtab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('screen-'+v).classList.add('active');
+  const idx={a:0,b:1,c:2,d:3,g:4}[v];
+  document.querySelectorAll('.vtab')[idx].classList.add('active');
+  if(v==='c'||v==='d') scheduleGlow(v);
+}
+function openCurtain(id){
+  document.getElementById('curtain-'+id)?.classList.add('open');
+  document.getElementById('bdrop-'+id)?.classList.add('open');
+}
+function closeCurtain(id){
+  document.getElementById('curtain-'+id)?.classList.remove('open');
+  document.getElementById('bdrop-'+id)?.classList.remove('open');
+}
+['c','d'].forEach(id=>{
+  document.getElementById('screen-'+id)?.addEventListener('touchstart',e=>{window['ty0_'+id]=e.touches[0].clientY;},{passive:true});
+  document.getElementById('screen-'+id)?.addEventListener('touchend',e=>{
+    const ty0=window['ty0_'+id];if(!ty0)return;
+    const dy=e.changedTouches[0].clientY-ty0;
+    if(dy>55)openCurtain(id);if(dy<-55)closeCurtain(id);
+    window['ty0_'+id]=null;
+  },{passive:true});
+});
+function toggleBMenu(){document.getElementById('b-menu').classList.toggle('open');}
+document.addEventListener('click',e=>{
+  const dot=document.getElementById('b-dot'),menu=document.getElementById('b-menu');
+  if(menu&&!menu.contains(e.target)&&dot&&!dot.contains(e.target))menu.classList.remove('open');
+});
+let gridOpen=false;
+function toggleGrid(){
+  gridOpen=!gridOpen;
+  document.getElementById('c-gw').classList.toggle('open',gridOpen);
+  const btn=document.getElementById('c-mb');btn.classList.toggle('exp',gridOpen);
+  document.getElementById('c-mbl').textContent=gridOpen?'Less':'More';
+}
+const glowTimers={};
+function scheduleGlow(id){
+  clearTimeout(glowTimers[id]);
+  glowTimers[id]=setTimeout(()=>{
+    const el=document.getElementById('pull-'+id);
+    if(!el)return;
+    el.classList.add('glow');
+    setTimeout(()=>el.classList.remove('glow'),2400);
+  },1800);
+}
+</script>
+</body>
+</html>
